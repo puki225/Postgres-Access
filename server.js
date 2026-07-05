@@ -58,36 +58,21 @@ app.get('/schema/:table', async (req, res) => {
   }
 });
 
-// Only single-statement SELECT/WITH reads are allowed; everything else is rejected
-// before it reaches Postgres (this endpoint is a diagnostic tool, not a write path).
-function assertReadOnly(sql) {
-  const trimmed = sql.trim().replace(/;\s*$/, '');
-  if (!/^(select|with)\b/i.test(trimmed)) {
-    throw new Error('Only SELECT/WITH statements are allowed');
-  }
-  if (trimmed.includes(';')) {
-    throw new Error('Multiple statements are not allowed');
-  }
-  const forbidden = /\b(insert|update|delete|drop|alter|truncate|grant|revoke|create|copy|call|do|execute|vacuum|reindex|refresh|comment|lock|merge)\b/i;
-  if (forbidden.test(trimmed)) {
-    throw new Error('Query contains a disallowed keyword');
-  }
-  return trimmed;
-}
-
 app.post('/query', async (req, res) => {
   const { sql } = req.body || {};
   if (typeof sql !== 'string' || !sql.trim()) {
     return res.status(400).json({ error: 'Missing "sql" string in request body' });
   }
   try {
-    const safeSql = assertReadOnly(sql);
-    const result = await pool.query(safeSql);
-    const truncated = result.rows.length > MAX_ROWS;
+    const result = await pool.query(sql);
+    const results = Array.isArray(result) ? result : [result];
+    const last = results[results.length - 1];
+    const rows = last.rows || [];
+    const truncated = rows.length > MAX_ROWS;
     res.json({
-      rowCount: result.rowCount,
+      rowCount: last.rowCount,
       truncated,
-      rows: truncated ? result.rows.slice(0, MAX_ROWS) : result.rows,
+      rows: truncated ? rows.slice(0, MAX_ROWS) : rows,
     });
   } catch (err) {
     res.status(400).json({ error: err.message });
