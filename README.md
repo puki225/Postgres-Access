@@ -4,7 +4,8 @@ Small, read-only HTTPS proxy in front of the finance-dashboard Postgres
 database. Exists purely so an assistant (or anything else without a raw TCP
 path to Postgres) can inspect schema/data over plain HTTPS.
 
-Every route except `/health` requires header `x-api-key: <API_KEY>`.
+Every route except `/health` requires header `x-api-key: <API_KEY>` — unless
+`API_KEY` is left unset, in which case all routes are open with no auth.
 
 ## Endpoints
 
@@ -21,14 +22,16 @@ Every route except `/health` requires header `x-api-key: <API_KEY>`.
 ## Environment variables
 
 - `DATABASE_URL` — Postgres connection string.
-- `API_KEY` — shared secret required on every non-health request.
+- `API_KEY` — optional shared secret required on every non-health request.
+  If unset, the service has no auth and is fully open to anyone with the URL.
 - `PORT` — defaults to 8080.
 
 ## Deploy (Railway)
 
 1. Create a new Railway service from this repo.
 2. Set `DATABASE_URL` to the target Postgres instance's connection string.
-3. Set `API_KEY` to a long random value (e.g. `openssl rand -hex 32`).
+3. (Optional but recommended) Set `API_KEY` to a long random value
+   (e.g. `openssl rand -hex 32`) to require auth on every request.
 4. Deploy — Railway will run `npm start`.
 
 ## Hardening (recommended, not required)

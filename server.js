@@ -10,11 +10,6 @@ const API_KEY = process.env.API_KEY;
 const MAX_ROWS = 500;
 const STATEMENT_TIMEOUT_MS = 8000;
 
-if (!API_KEY) {
-  console.error('Missing required env var API_KEY');
-  process.exit(1);
-}
-
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
@@ -23,8 +18,9 @@ const pool = new Pool({
 
 app.get('/health', (req, res) => res.json({ ok: true }));
 
+// Auth is only enforced if API_KEY is configured; unset means open access.
 app.use((req, res, next) => {
-  if (req.get('x-api-key') !== API_KEY) return res.status(401).json({ error: 'Unauthorized' });
+  if (API_KEY && req.get('x-api-key') !== API_KEY) return res.status(401).json({ error: 'Unauthorized' });
   next();
 });
 
